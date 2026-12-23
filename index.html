@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#f9c5df">
+    <title>Сканер и Накладные 💗</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        body {
+            font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at 12% 10%, #fff 0, transparent 28%),
+                        radial-gradient(circle at 88% 90%, #f4d6ff 0, transparent 32%),
+                        linear-gradient(135deg, #ffd6e9, #f5d7ff, #ffe8f1);
+            color: #6b2d4f;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 10px 30px rgba(176, 72, 130, 0.14);
+        }
+        .btn-grad {
+            background: linear-gradient(110deg, #ff68a5, #a77be9);
+            color: #fff;
+            box-shadow: 0 6px 18px rgba(198, 61, 131, 0.3);
+        }
+        .btn-dual {
+            background: linear-gradient(110deg, #7f49c7, #ff4f9a);
+            color: #fff;
+            box-shadow: 0 6px 18px rgba(127, 73, 199, 0.32);
+        }
+        .scan-flash { animation: scanFlash 0.25s ease-out; }
+        @keyframes scanFlash {
+            0% { box-shadow: inset 0 0 0 6px #10b981, 0 0 28px rgba(16,185,129,0.75); }
+            100% { box-shadow: inset 0 0 0 0px transparent, 0 0 0 transparent; }
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+
+    <style id="offline-fallback-styles">
+        *, *::before, *::after { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Nunito', system-ui, -apple-system, sans-serif; }
+        header.glass { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+        header.glass > div:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+        header.glass > div:last-child { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        main { max-width: 672px; width: 100%; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 96px; }
+        section.glass { border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+        section.glass.grid-cols-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+        button { cursor: pointer; border: 1px solid #f0c2da; border-radius: 14px; padding: 7px 11px; font-weight: 800; font-size: 12px; background: rgba(255,255,255,0.92); color: #b93179; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+        button.btn-grad, button.btn-dual { border: none; color: #fff; }
+        input, textarea { border: 1px solid #f0c2da; border-radius: 14px; padding: 8px 12px; font-size: 12px; font-weight: 700; background: #fff; color: #6b2d4f; width: 100%; }
+        .flex { display: flex; } .flex-col { flex-direction: column; } .flex-1 { flex: 1 1 auto; min-width: 0; }
+        .items-center { align-items: center; } .justify-between { justify-content: space-between; }
+        .gap-1 { gap: 4px; } .gap-1\.5 { gap: 6px; } .gap-2 { gap: 8px; } .gap-2\.5 { gap: 10px; }
+        .grid { display: grid; } .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .hidden { display: none !important; } .fixed { position: fixed; } .inset-0 { inset: 0; }
+        .relative { position: relative; } .absolute { position: absolute; }
+        .w-full { width: 100%; } .h-full { height: 100%; } .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .aspect-\[16\/10\] { aspect-ratio: 16 / 10; } .aspect-\[16\/9\] { aspect-ratio: 16 / 9; }
+        .rounded-2xl { border-radius: 16px; } .rounded-3xl { border-radius: 24px; } .rounded-full { border-radius: 9999px; }
+        .w-2\.5 { width: 10px; } .h-2\.5 { height: 10px; } .w-8 { width: 32px; } .h-8 { height: 32px; } .w-9 { width: 36px; } .h-9 { height: 36px; }
+        .text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
+        .text-\[10px\] { font-size: 10px; } .text-\[11px\] { font-size: 11px; }
+        .font-bold { font-weight: 700; } .font-extrabold { font-weight: 800; } .font-black { font-weight: 900; }
+        .text-center { text-align: center; }
+        .bg-emerald-500 { background: #10b981; } .bg-amber-400 { background: #fbbf24; } .bg-rose-500 { background: #f43f5e; }
+        .bg-\[\#24131d\] { background: #24131d; }
+        .text-\[\#b93179\] { color: #b93179; } .text-\[\#7f49c7\] { color: #7f49c7; } .text-\[\#6b2d4f\] { color: #6b2d4f; }
+        .text-white { color: #fff; }
+        svg:not([width]) { width: 18px; height: 18px; max-width: 24px; max-height: 24px; }
+    </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col">
+    <!-- Шапка -->
+    <header class="glass sticky top-0 z-30 px-3 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="w-9 h-9 rounded-2xl btn-grad flex items-center justify-center text-lg shrink-0">
+                <i class="ph-bold ph-barcode"></i>
+            </span>
+            <div class="min-w-0">
+                <div class="text-sm font-black leading-tight text-[#b93179] truncate">Сканер Накладных</div>
+                <div class="text-[11px] font-bold text-[#945d7b] truncate" id="scannerStatus">Турбо-режим • Офлайн OK</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="toggleSoundBtn" class="bg-white/90 border border-[#f0c2da] text-[#b93179] w-8 h-8 rounded-full text-sm flex items-center justify-center active:scale-95 transition" title="Звук сигнала">
+                <i class="ph-bold ph-speaker-high" id="soundIcon"></i>
+            </button>
+            <button id="openBulkModalBtn" class="bg-white/90 border border-[#f0c2da] text-[#7f49c7] px-2.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition" title="Импорт списка">
+                <i class="ph-bold ph-clipboard-text"></i>
+                <span>Импорт</span>
+            </button>
+            <button id="openCatalogBtn" class="bg-white/90 border border-[#f0c2da] text-[#b93179] px-2.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                <i class="ph-bold ph-list-checks"></i>
+                <span>Список</span>
+            </button>
+            <button id="openAddModalBtn" class="btn-dual px-2.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                <i class="ph-bold ph-plus-circle"></i>
+                <span>+Товар</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-2xl w-full mx-auto p-3 flex flex-col gap-3 pb-28">
+        <!-- Статус синхронизации -->
+        <section class="glass rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] font-extrabold">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shrink-0"></span>
+                <span id="syncLabel" class="text-[#6b2d4f] truncate">Подключение к Firebase...</span>
+            </div>
+            <button id="forceSyncBtn" class="bg-white/90 border border-[#f0c2da] text-[#b93179] px-2.5 py-1 rounded-full active:scale-95 transition shrink-0">
+                Синхр. (<span id="queueCount">0</span>)
+            </button>
+        </section>
+
+        <!-- Блок камеры -->
+        <section class="glass rounded-3xl p-3 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5">
+                    <button id="toggleCameraBtn" class="btn-grad px-3.5 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-1.5 active:scale-95 transition">
+                        <i class="ph-bold ph-camera"></i>
+                        <span id="cameraBtnLabel">Включить камеру</span>
+                    </button>
+                    <button id="scanActionModeBtn" class="bg-white/90 border border-[#f0c2da] text-[#b93179] px-3 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-1 active:scale-95 transition" data-mode="add">
+                        <i class="ph-bold ph-plus-circle"></i>
+                        <span>Режим: +</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-1.5 bg-white/80 p-1 rounded-2xl border border-[#f0c2da]">
+                    <label class="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer bg-[#ffe3f1] text-[#b93179]">
+                        <input type="radio" name="unitMode" value="pcs" checked class="accent-[#c63d83]">
+                        <span>шт</span>
+                    </label>
+                    <label class="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-extrabold cursor-pointer text-[#8a5774]">
+                        <input type="radio" name="unitMode" value="pack" class="accent-[#c63d83]">
+                        <span>уп</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="cameraBox" class="relative rounded-2xl overflow-hidden bg-[#24131d] aspect-[16/10] flex items-center justify-center transition">
+                <video id="videoPreview" playsinline muted autoplay class="w-full h-full object-cover hidden"></video>
+                <div id="cameraPlaceholder" class="text-center text-white/80 p-4">
+                    <i class="ph-duotone ph-qr-code text-4xl mb-1 text-[#ff9bc6]"></i>
+                    <div class="text-xs font-bold">Наведите на штрих-код или QR-код товара</div>
+                    <div class="text-[11px] text-white/60 mt-1">Мгновенное считывание + громкий сигнал</div>
+                </div>
+                <div id="scanFrame" class="hidden pointer-events-none absolute inset-6 border-2 border-[#ff7cb6]/90 rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]">
+                    <div class="absolute inset-x-2 top-1/2 -translate-y-1/2 h-[2px] bg-[#ff4f9a] shadow-[0_0_12px_#ff4f9a]"></div>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <input id="manualCodeInput" type="text" placeholder="Штрих-код, QR или название..." class="flex-1 bg-white/95 border border-[#f0c2da] rounded-2xl px-3.5 py-2 text-xs font-bold outline-none focus:border-[#ff68a5]">
+                <button id="checkPriceBtn" class="bg-white border border-[#f0c2da] text-[#7f49c7] px-3 py-2 rounded-2xl text-xs font-extrabold active:scale-95 transition">Цена</button>
+                <button id="manualAddBtn" class="bg-white border border-[#f0c2da] text-[#b93179] px-3.5 py-2 rounded-2xl text-xs font-extrabold active:scale-95 transition">+</button>
+                <button id="manualSubBtn" class="bg-white border border-[#f0c2da] text-[#b93179] px-3.5 py-2 rounded-2xl text-xs font-extrabold active:scale-95 transition">-</button>
+            </div>
+        </section>
+
+        <!-- Итоги -->
+        <section class="glass rounded-3xl p-3.5 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white/75 rounded-2xl p-2.5">
+                <div class="text-[10px] font-extrabold uppercase text-[#9b6582]">Позиций / Кол-во</div>
+                <div id="summaryQty" class="text-sm font-black text-[#b93179] mt-0.5">0 ед.</div>
+            </div>
+            <div class="bg-white/75 rounded-2xl p-2.5">
+                <div class="text-[10px] font-extrabold uppercase text-[#9b6582]">Общий объём</div>
+                <div id="summaryLiters" class="text-sm font-black text-[#7f49c7] mt-0.5">0.0 л</div>
+            </div>
+            <div class="bg-white/75 rounded-2xl p-2.5">
+                <div class="text-[10px] font-extrabold uppercase text-[#9b6582]">Общая сумма</div>
+                <div id="summaryTotal" class="text-sm font-black text-[#b93179] mt-0.5">0 ₽</div>
+            </div>
+        </section>
+
+        <!-- Накладная -->
+        <section class="glass rounded-3xl p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-black text-[#b93179]">Накладная</h2>
+                <div class="flex items-center gap-1.5">
+                    <button id="resetInvoiceBtn" class="bg-white/90 border border-[#f0c2da] text-[#a34c7b] px-3 py-1.5 rounded-full text-xs font-extrabold active:scale-95 transition">Сбросить</button>
+                    <button id="shareInvoiceBtn" class="btn-grad px-3.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1 active:scale-95 transition">
+                        <i class="ph-bold ph-share-network"></i>
+                        <span>Поделиться</span>
+                    </button>
+                </div>
+            </div>
+            <div id="invoiceList" class="flex flex-col gap-2"></div>
+        </section>
+    </main>
+
+    <!-- Модалка добавления товара + Турбо-поиск -->
+    <div id="productModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass bg-white/95 rounded-3xl p-5 w-full max-w-md flex flex-col gap-2.5 max-h-[92dvh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-[#b93179]">Добавить товар + Турбо-поиск</h3>
+                <button id="closeProductModalBtn" class="text-[#9b6582] p-1"><i class="ph-bold ph-x text-lg"></i></button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5">
+                <button id="modalScanBarcodeBtn" type="button" class="btn-grad py-2 px-2 rounded-2xl text-[11px] font-extrabold flex items-center justify-center gap-1 active:scale-95 transition">
+                    <i class="ph-bold ph-barcode text-sm"></i>
+                    <span>Штрих-код</span>
+                </button>
+                <button id="modalScanNameBtn" type="button" class="btn-dual py-2 px-2 rounded-2xl text-[11px] font-extrabold flex items-center justify-center gap-1 active:scale-95 transition">
+                    <i class="ph-bold ph-text-aa text-sm"></i>
+                    <span>OCR текст</span>
+                </button>
+                <button id="modalPhotoSearchBtn" type="button" class="bg-emerald-600 text-white py-2 px-2 rounded-2xl text-[11px] font-extrabold flex items-center justify-center gap-1 active:scale-95 transition">
+                    <i class="ph-bold ph-camera-plus text-sm"></i>
+                    <span>Фото → Сеть</span>
+                </button>
+            </div>
+
+            <div id="modalScannerWrap" class="hidden flex-col gap-2 bg-[#24131d] rounded-2xl p-2">
+                <div class="relative rounded-xl overflow-hidden aspect-[16/9] bg-black">
+                    <video id="modalVideo" playsinline muted autoplay class="w-full h-full object-cover"></video>
+                    <div id="modalScanGuide" class="pointer-events-none absolute inset-4 border-2 border-[#ff7cb6] rounded-xl"></div>
+                    <div id="modalOcrStatus" class="hidden absolute inset-0 bg-black/70 text-white text-xs font-extrabold flex flex-col items-center justify-center gap-1">
+                        <i class="ph-bold ph-spinner-gap text-2xl animate-spin"></i>
+                        <span id="modalOcrStatusText">Распознаю...</span>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="modalCaptureOcrBtn" type="button" class="hidden flex-1 bg-emerald-500 text-white py-2 rounded-xl text-xs font-extrabold">Сфоткать название</button>
+                    <button id="modalCaptureSearchBtn" type="button" class="hidden flex-1 bg-emerald-600 text-white py-2 rounded-xl text-xs font-extrabold">Сфоткать и найти</button>
+                    <button id="modalStopScanBtn" type="button" class="flex-1 bg-white/20 text-white py-2 rounded-xl text-xs font-extrabold">Закрыть</button>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Штрих-код / QR-код</label>
+                <div class="flex gap-1.5">
+                    <input id="pCode" type="text" placeholder="Например: 4601234567890" class="flex-1 bg-white border border-[#f0c2da] rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                    <button id="lookupWebBtn" type="button" class="btn-dual px-3 py-2 rounded-xl text-[11px] font-extrabold flex items-center gap-1 shrink-0">
+                        <i class="ph-bold ph-lightning"></i>
+                        <span>Найти</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Блок результатов + быстрый Google/Яндекс fallback -->
+            <div id="webLookupBox" class="hidden flex-col gap-2 bg-[#fff5fa] border border-[#f0c2da] rounded-2xl p-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-black text-[#7f49c7] flex items-center gap-1">
+                        <i class="ph-bold ph-magnifying-glass"></i>
+                        <span>Результаты поиска</span>
+                    </span>
+                    <button id="closeWebLookupBtn" type="button" class="text-[#9b6582] text-xs"><i class="ph-bold ph-x"></i></button>
+                </div>
+                <div id="webLookupStatus" class="text-[11px] font-bold text-[#8a5774]">Введите код или сфоткайте товар.</div>
+                <div id="webLookupResults" class="flex flex-col gap-1.5"></div>
+                <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-[#f0c2da]/70">
+                    <button id="openGoogleBtn" type="button" class="bg-white border border-[#f0c2da] text-[#1a73e8] py-1.5 rounded-lg text-[10px] font-extrabold">Google</button>
+                    <button id="openYandexBtn" type="button" class="bg-white border border-[#f0c2da] text-[#e11d48] py-1.5 rounded-lg text-[10px] font-extrabold">Яндекс</button>
+                    <button id="pasteSmartBtn" type="button" class="bg-emerald-600 text-white py-1.5 rounded-lg text-[10px] font-extrabold">Вставить → OK</button>
+                </div>
+            </div>
+
+            <label class="text-[11px] font-extrabold text-[#8a5774]">Название товара
+                <input id="pName" type="text" placeholder="Натахтари грушевый" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-3 py-2 text-xs font-bold outline-none">
+            </label>
+            <div class="grid grid-cols-3 gap-2">
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Литров (л)
+                    <input id="pLiters" type="number" step="0.001" value="1" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                </label>
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Цена шт (₽)
+                    <input id="pPriceUnit" type="number" step="0.01" value="100" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                </label>
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Цена уп (₽)
+                    <input id="pPricePack" type="number" step="0.01" value="600" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                </label>
+            </div>
+            <div class="text-[10px] font-extrabold text-[#7f49c7] -mt-1 flex items-center justify-between">
+                <span id="autoUnitHint">Авторасчёт: цена уп ÷ шт в упаковке</span>
+                <button id="calcUnitFromPackBtn" type="button" class="underline">Пересчитать шт</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Штук в упаковке
+                    <input id="pPackQty" type="number" min="1" value="6" class="mt-1 w-full bg-white border border-[#f0c2da] rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                </label>
+                <label class="text-[11px] font-extrabold text-[#8a5774]">Фото с камеры
+                    <input id="pPhoto" type="file" accept="image/*" capture="environment" class="mt-1 w-full text-[11px] font-bold">
+                </label>
+            </div>
+            <button id="saveProductBtn" class="btn-grad py-2.5 rounded-2xl text-sm font-extrabold mt-1 active:scale-95 transition">Сохранить и синхронизировать</button>
+        </div>
+    </div>
+
+    <!-- Модалка массового импорта -->
+    <div id="bulkModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass bg-white/95 rounded-3xl p-5 w-full max-w-lg flex flex-col gap-3 max-h-[90dvh]">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-[#b93179]">Импорт списка (авторасчёт шт)</h3>
+                <button id="closeBulkModalBtn" class="text-[#9b6582] p-1"><i class="ph-bold ph-x text-lg"></i></button>
+            </div>
+            <div class="text-[11px] font-bold text-[#8a5774] leading-snug">
+                Вставьте строки в формате: <span class="text-[#b93179]">Название Объём Шт/уп Цена уп</span>. Цена за 1 штуку посчитается автоматически.
+            </div>
+            <textarea id="bulkInput" rows="5" placeholder="Натахтари грушевый 1 л 6 шт уп 900₽" class="w-full bg-white border border-[#f0c2da] rounded-2xl p-3 text-xs font-bold outline-none focus:border-[#ff68a5]"></textarea>
+            <div class="flex gap-2">
+                <button id="bulkParseBtn" type="button" class="flex-1 btn-dual py-2 rounded-2xl text-xs font-extrabold">Разобрать и посчитать</button>
+                <button id="bulkDemoBtn" type="button" class="bg-white border border-[#f0c2da] text-[#b93179] px-3 py-2 rounded-2xl text-xs font-extrabold">Пример</button>
+            </div>
+            <div id="bulkPreview" class="flex-1 overflow-y-auto flex flex-col gap-1.5 pr-1 max-h-[34dvh]"></div>
+            <button id="bulkSaveBtn" type="button" class="btn-grad py-2.5 rounded-2xl text-sm font-extrabold hidden">Добавить все в базу и синхронизировать</button>
+        </div>
+    </div>
+
+    <!-- Каталог -->
+    <div id="catalogModal" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass bg-white/95 rounded-3xl p-5 w-full max-w-lg flex flex-col gap-3 max-h-[88dvh]">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-[#b93179]">Полный список товаров</h3>
+                <button id="closeCatalogModalBtn" class="text-[#9b6582] p-1"><i class="ph-bold ph-x text-lg"></i></button>
+            </div>
+            <input id="catalogSearch" type="text" placeholder="Поиск по названию или коду..." class="w-full bg-white border border-[#f0c2da] rounded-2xl px-3.5 py-2 text-xs font-bold outline-none">
+            <div id="catalogList" class="flex-1 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+            <div class="flex gap-2 pt-1">
+                <button id="addCheckedToInvoiceBtn" class="flex-1 bg-white border border-[#f0c2da] text-[#b93179] py-2.5 rounded-2xl text-xs font-extrabold">В накладную</button>
+                <button id="shareCheckedBtn" class="flex-1 btn-grad py-2.5 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1">
+                    <i class="ph-bold ph-share-network"></i>
+                    <span>Поделиться выбранным</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#4a1834] text-white text-xs font-extrabold px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all z-50 max-w-[92vw] text-center"></div>
+
+    <script>
+        const APP_ORIGIN = 'https://git-avarec.github.io/scanner-web/';
+        const STORAGE_PRODUCTS = 'scanner_products_v3';
+        const STORAGE_INVOICE = 'scanner_invoice_v3';
+        const STORAGE_QUEUE = 'scanner_sync_queue_v3';
+        const STORAGE_LOOKUP_CACHE = 'scanner_lookup_cache_v1';
+        const DEVICE_ID = localStorage.getItem('scanner_device_id') || ('dev_' + Math.random().toString(36).slice(2, 10));
+        localStorage.setItem('scanner_device_id', DEVICE_ID);
+
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBKcRvZ6tFUT-g_kN2b5fLow5EfvKmCZIw",
+            authDomain: "scanner-amir.firebaseapp.com",
+            databaseURL: "https://scanner-amir-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "scanner-amir",
+            storageBucket: "scanner-amir.firebasestorage.app",
+            messagingSenderId: "699364984656",
+            appId: "1:699364984656:web:4ebcb882feb8a14a3f8e55",
+            measurementId: "G-Z1LZDHD5V1"
+        };
+
+        const defaultProducts = [
+            { code: '4601001', name: 'Нектар Персиковый', liters: 1.0, priceUnit: 95, pricePack: 1080, packQty: 12, photo: '', updatedAt: 0 },
+            { code: '4601002', name: 'Сок Яблочный', liters: 0.5, priceUnit: 60, pricePack: 1320, packQty: 24, photo: '', updatedAt: 0 },
+            { code: '4601003', name: 'Вода Горная', liters: 1.5, priceUnit: 45, pricePack: 500, packQty: 12, photo: '', updatedAt: 0 }
+        ];
+
+        let products = JSON.parse(localStorage.getItem(STORAGE_PRODUCTS) || 'null') || defaultProducts;
+        let invoice = JSON.parse(localStorage.getItem(STORAGE_INVOICE) || '[]');
+        let syncQueue = JSON.parse(localStorage.getItem(STORAGE_QUEUE) || '[]');
+        let lookupCache = JSON.parse(localStorage.getItem(STORAGE_LOOKUP_CACHE) || '{}');
+        let checkedCodes = new Set(products.map(p => p.code));
+        let scanMode = 'add', cameraStream = null, scanRafId = null, isDetecting = false;
+        let db = null, firebaseReady = false, soundEnabled = true, audioCtx = null, capturedPhotoDataUrl = '';
+
+        function unlockAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        }
+        document.addEventListener('pointerdown', unlockAudio, { passive: true });
+
+        function playBeep(type = 'success') {
+            if (navigator.vibrate) navigator.vibrate(type === 'error' ? [70, 50, 70] : 40);
+            if (!soundEnabled) return;
+            unlockAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+            const makeTone = (freq, start, dur, vol = 0.85, wave = 'square') => {
+                const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                osc.type = wave; osc.frequency.setValueAtTime(freq, now + start);
+                gain.gain.setValueAtTime(0.001, now + start);
+                gain.gain.linearRampToValueAtTime(vol, now + start + 0.006);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(now + start); osc.stop(now + start + dur + 0.01);
+            };
+            if (type === 'success') { makeTone(2650, 0, 0.05, 0.9); makeTone(3200, 0.05, 0.04, 0.75, 'triangle'); }
+            else if (type === 'sub') makeTone(950, 0, 0.08, 0.8);
+            else { makeTone(520, 0, 0.09, 0.85, 'sawtooth'); makeTone(400, 0.11, 0.12, 0.85, 'sawtooth'); }
+        }
+
+        document.getElementById('toggleSoundBtn').onclick = () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').className = soundEnabled ? 'ph-bold ph-speaker-high' : 'ph-bold ph-speaker-slash';
+            showToast(soundEnabled ? 'Звук включён' : 'Звук выключен');
+            if (soundEnabled) playBeep('success');
+        };
+
+        const tabChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('scanner_web_sync') : null;
+        const toast = document.getElementById('toast');
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toast.classList.add('opacity-0'), 2400);
+        }
+
+        const sanitizeKey = (code) => String(code || '').trim().replace(/[.#$/\[\]]/g, '_');
+
+        function persist() {
+            localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(products));
+            localStorage.setItem(STORAGE_INVOICE, JSON.stringify(invoice));
+            localStorage.setItem(STORAGE_QUEUE, JSON.stringify(syncQueue));
+            localStorage.setItem(STORAGE_LOOKUP_CACHE, JSON.stringify(lookupCache));
+            document.getElementById('queueCount').textContent = String(syncQueue.length);
+        }
+
+        function setSyncStatus(state, text) {
+            document.getElementById('syncLabel').textContent = text;
+            document.getElementById('syncDot').className = 'w-2.5 h-2.5 rounded-full inline-block shrink-0 ' + (
+                state === 'online' ? 'bg-emerald-500' : state === 'pending' ? 'bg-amber-400' : 'bg-rose-500'
+            );
+        }
+
+        function mergeProduct(remoteProd) {
+            if (!remoteProd || !remoteProd.code) return;
+            const idx = products.findIndex(p => p.code === remoteProd.code);
+            if (idx >= 0) {
+                if ((remoteProd.updatedAt || 0) >= (products[idx].updatedAt || 0)) products[idx] = { ...products[idx], ...remoteProd };
+            } else {
+                products.push(remoteProd);
+                checkedCodes.add(remoteProd.code);
+            }
+        }
+
+        function enqueueAction(action) {
+            syncQueue.push({ ...action, deviceId: DEVICE_ID, origin: APP_ORIGIN, ts: Date.now() });
+            persist();
+            if (tabChannel) tabChannel.postMessage({ type: 'queue_update', senderId: DEVICE_ID, action });
+            flushQueue();
+        }
+
+        async function flushQueue() {
+            persist();
+            if (!navigator.onLine) return setSyncStatus('offline', 'Офлайн: сохранено локально');
+            if (!firebaseReady || !db) return setSyncStatus('pending', 'Ожидание подключения Firebase');
+            if (!syncQueue.length) return setSyncStatus('online', 'Синхронизировано • GitHub');
+            const remaining = [];
+            for (const item of syncQueue) {
+                try {
+                    const key = sanitizeKey(item.code);
+                    if (item.type === 'upsert') await db.ref('products/' + key).set(item.product);
+                    else if (item.type === 'delete') await db.ref('products/' + key).remove();
+                } catch (_) { remaining.push(item); }
+            }
+            syncQueue = remaining;
+            persist();
+            setSyncStatus(syncQueue.length ? 'pending' : 'online',
+                syncQueue.length ? `Ждут отправки: ${syncQueue.length}` : 'Синхронизировано • GitHub');
+        }
+
+        function initFirebase() {
+            if (typeof firebase === 'undefined') return setSyncStatus('offline', 'Офлайн-кэш');
+            try {
+                if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+                db = firebase.database();
+                firebaseReady = true;
+                db.ref('.info/connected').on('value', (snap) => {
+                    if (snap.val() === true) { setSyncStatus('online', 'Онлайн • Firebase + GitHub'); flushQueue(); }
+                    else setSyncStatus('offline', 'Нет сети • Офлайн-кэш');
+                });
+                db.ref('products').on('value', (snap) => {
+                    const data = snap.val();
+                    if (!data) return;
+                    Object.values(data).forEach(mergeProduct);
+                    persist(); renderInvoice();
+                    if (!document.getElementById('catalogModal').classList.contains('hidden')) renderCatalog();
+                });
+            } catch (_) { setSyncStatus('pending', 'Ошибка подключения Firebase'); }
+        }
+
+        if (tabChannel) {
+            tabChannel.onmessage = (ev) => {
+                const msg = ev.data;
+                if (!msg || msg.senderId === DEVICE_ID || msg.type !== 'queue_update' || !msg.action) return;
+                if (msg.action.type === 'upsert') mergeProduct(msg.action.product);
+                if (msg.action.type === 'delete') products = products.filter(p => p.code !== msg.action.code);
+                persist(); renderInvoice();
+                if (!document.getElementById('catalogModal').classList.contains('hidden')) renderCatalog();
+            };
+        }
+
+        function requestPriceFromPeers(code) {
+            return new Promise((resolve) => {
+                const cleanCode = String(code || '').trim();
+                const local = products.find(p => p.code.toLowerCase() === cleanCode.toLowerCase());
+                if (local) return resolve(local);
+                if (!firebaseReady || !db || !navigator.onLine) return resolve(null);
+                const key = sanitizeKey(cleanCode);
+                db.ref('products/' + key).once('value').then((snap) => {
+                    const cloudProd = snap.val();
+                    if (cloudProd) { mergeProduct(cloudProd); persist(); renderInvoice(); resolve(cloudProd); }
+                    else resolve(null);
+                }).catch(() => resolve(null));
+            });
+        }
+
+        function compressImage(file, maxSide = 480, quality = 0.72) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(img.width * scale));
+                        canvas.height = Math.max(1, Math.round(img.height * scale));
+                        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = () => resolve('');
+                    img.src = reader.result;
+                };
+                reader.onerror = () => resolve('');
+                reader.readAsDataURL(file);
+            });
+        }
+
+        const getUnitMode = () => document.querySelector('input[name="unitMode"]:checked').value;
+        const findProductLocal = (q) => {
+            const s = String(q || '').trim().toLowerCase();
+            return s ? products.find(p => p.code.toLowerCase() === s || p.name.toLowerCase().includes(s)) : null;
+        };
+
+        function changeInvoiceQty(code, delta, unitOverride) {
+            const prod = products.find(p => p.code === code);
+            if (!prod) { playBeep('error'); return showToast('Товар не найден в базе'); }
+            const unit = unitOverride || getUnitMode();
+            let entry = invoice.find(i => i.code === code && i.unit === unit);
+            if (!entry) {
+                if (delta <= 0) { playBeep('error'); return showToast('В накладной нет этого товара'); }
+                entry = { code, unit, qty: 0 };
+                invoice.push(entry);
+            }
+            entry.qty += delta;
+            if (entry.qty <= 0) invoice = invoice.filter(i => !(i.code === code && i.unit === unit));
+            playBeep(delta > 0 ? 'success' : 'sub');
+            persist(); renderInvoice();
+            showToast(`${prod.name}: ${prod.priceUnit}₽ шт / ${prod.pricePack}₽ уп`);
+        }
+
+        function renderInvoice() {
+            const list = document.getElementById('invoiceList');
+            list.innerHTML = '';
+            let totalUnitsCount = 0, totalLiters = 0, totalSum = 0;
+            if (!invoice.length) {
+                list.innerHTML = '<div class="text-xs font-bold text-[#9b6582] text-center py-6">Накладная пуста. Отсканируйте товар или откройте «Список».</div>';
+            }
+            invoice.forEach(item => {
+                const p = products.find(x => x.code === item.code);
+                if (!p) return;
+                const isPack = item.unit === 'pack';
+                const unitPrice = isPack ? p.pricePack : p.priceUnit;
+                const lineSum = item.qty * unitPrice;
+                totalUnitsCount += item.qty;
+                totalLiters += (isPack ? item.qty * p.packQty : item.qty) * p.liters;
+                totalSum += lineSum;
+                const row = document.createElement('div');
+                row.className = 'bg-white/90 border border-[#f2cce1] rounded-2xl p-2.5 flex items-center justify-between gap-2';
+                row.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-black text-[#6b2d4f] truncate">${p.name}</div>
+                        <div class="text-[11px] font-bold text-[#945d7b]">${p.liters}л • ${unitPrice}₽/${isPack ? 'уп' : 'шт'} • <span class="text-[#b93179]">${lineSum.toFixed(0)}₽</span></div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button class="w-7 h-7 rounded-xl bg-[#ffe6f2] text-[#b93179] font-black text-sm" data-act="sub">-</button>
+                        <span class="min-w-[52px] text-center text-xs font-black">${item.qty} ${isPack ? 'уп' : 'шт'}</span>
+                        <button class="w-7 h-7 rounded-xl btn-grad font-black text-sm" data-act="add">+</button>
+                        <button class="w-7 h-7 rounded-xl bg-white border border-[#f0c2da] text-[#a34c7b] flex items-center justify-center" data-act="del"><i class="ph-bold ph-trash text-xs"></i></button>
+                    </div>
+                `;
+                row.querySelector('[data-act="sub"]').onclick = () => changeInvoiceQty(item.code, -1, item.unit);
+                row.querySelector('[data-act="add"]').onclick = () => changeInvoiceQty(item.code, 1, item.unit);
+                row.querySelector('[data-act="del"]').onclick = () => {
+                    invoice = invoice.filter(x => !(x.code === item.code && x.unit === item.unit));
+                    persist(); renderInvoice();
+                };
+                list.appendChild(row);
+            });
+            document.getElementById('summaryQty').textContent = `${totalUnitsCount} ед.`;
+            document.getElementById('summaryLiters').textContent = `${totalLiters.toFixed(1)} л`;
+            document.getElementById('summaryTotal').textContent = `${totalSum.toFixed(0)} ₽`;
+        }
+
+        function formatInvoiceText(itemsList, title = 'НАКЛАДНАЯ') {
+            const lines = [title, '────────────────────'];
+            let sum = 0, liters = 0;
+            itemsList.forEach((entry, idx) => {
+                const p = products.find(x => x.code === entry.code);
+                if (!p) return;
+                const isPack = entry.unit === 'pack', qty = entry.qty || 1;
+                const price = isPack ? p.pricePack : p.priceUnit, lineSum = qty * price;
+                sum += lineSum; liters += (isPack ? qty * p.packQty : qty) * p.liters;
+                lines.push(`${idx + 1}. ${p.name} (${p.liters}л) — ${qty} ${isPack ? 'уп' : 'шт'} × ${price}₽ = ${lineSum.toFixed(0)}₽`);
+            });
+            lines.push('────────────────────', `Объём: ${liters.toFixed(1)} л | Итого: ${sum.toFixed(0)} ₽`);
+            return lines.join('\n');
+        }
+
+        async function shareText(text) {
+            if (navigator.share) { try { await navigator.share({ title: 'Накладная', text }); return; } catch (_) {} }
+            try { await navigator.clipboard.writeText(text); showToast('Скопировано в буфер!'); } catch (_) { alert(text); }
+        }
+
+        // ===== КАМЕРА =====
+        const video = document.getElementById('videoPreview'), cameraBox = document.getElementById('cameraBox');
+        function flashCameraSuccess() { cameraBox.classList.remove('scan-flash'); void cameraBox.offsetWidth; cameraBox.classList.add('scan-flash'); }
+        async function stopCamera() {
+            if (scanRafId) cancelAnimationFrame(scanRafId);
+            scanRafId = null; isDetecting = false;
+            if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+            cameraStream = null;
+            video.classList.add('hidden');
+            document.getElementById('scanFrame').classList.add('hidden');
+            document.getElementById('cameraPlaceholder').classList.remove('hidden');
+            document.getElementById('cameraBtnLabel').textContent = 'Включить камеру';
+        }
+
+        document.getElementById('toggleCameraBtn').addEventListener('click', async () => {
+            unlockAudio();
+            if (cameraStream) return stopCamera();
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+                video.srcObject = cameraStream; await video.play();
+                video.classList.remove('hidden');
+                document.getElementById('scanFrame').classList.remove('hidden');
+                document.getElementById('cameraPlaceholder').classList.add('hidden');
+                document.getElementById('cameraBtnLabel').textContent = 'Выключить';
+                if ('BarcodeDetector' in window) {
+                    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'upc_a', 'upc_e', 'itf'] });
+                    let lastCode = '', lastTime = 0;
+                    const loop = async () => {
+                        if (!cameraStream) return;
+                        if (video.readyState >= 2 && !isDetecting) {
+                            isDetecting = true;
+                            try {
+                                const codes = await detector.detect(video);
+                                if (codes.length) {
+                                    const raw = String(codes[0].rawValue || '').trim(), now = performance.now();
+                                    if (raw && (raw !== lastCode || now - lastTime > 900)) {
+                                        lastCode = raw; lastTime = now; flashCameraSuccess();
+                                        let prod = findProductLocal(raw) || await requestPriceFromPeers(raw);
+                                        if (prod) changeInvoiceQty(prod.code, scanMode === 'add' ? 1 : -1);
+                                        else {
+                                            playBeep('error');
+                                            document.getElementById('pCode').value = raw;
+                                            openProductModal();
+                                            lookupOnlineCandidates({ code: raw });
+                                        }
+                                    }
+                                }
+                            } catch (_) {}
+                            isDetecting = false;
+                        }
+                        scanRafId = requestAnimationFrame(loop);
+                    };
+                    scanRafId = requestAnimationFrame(loop);
+                }
+            } catch (_) { showToast('Нет доступа к камере'); }
+        });
+
+        const scanModeBtn = document.getElementById('scanActionModeBtn');
+        scanModeBtn.onclick = () => {
+            scanMode = scanMode === 'add' ? 'sub' : 'add';
+            scanModeBtn.innerHTML = scanMode === 'add'
+                ? '<i class="ph-bold ph-plus-circle"></i><span>Режим: +</span>'
+                : '<i class="ph-bold ph-minus-circle"></i><span>Режим: -</span>';
+        };
+
+        async function handleManual(delta) {
+            const raw = document.getElementById('manualCodeInput').value.trim();
+            if (!raw) return showToast('Введите код или название');
+            let p = findProductLocal(raw) || await requestPriceFromPeers(raw);
+            if (!p) { playBeep('error'); return showToast('Товар не найден ни локально, ни в сети'); }
+            changeInvoiceQty(p.code, delta);
+        }
+
+        document.getElementById('checkPriceBtn').onclick = async () => {
+            const raw = document.getElementById('manualCodeInput').value.trim();
+            if (!raw) return showToast('Введите штрих-код');
+            const p = await requestPriceFromPeers(raw);
+            if (!p) { playBeep('error'); return showToast('Цена не найдена'); }
+            playBeep('success');
+            showToast(`${p.name}: ${p.priceUnit}₽/шт • ${p.pricePack}₽/уп (${p.liters}л)`);
+        };
+        document.getElementById('manualAddBtn').onclick = () => handleManual(1);
+        document.getElementById('manualSubBtn').onclick = () => handleManual(-1);
+        document.getElementById('forceSyncBtn').onclick = () => flushQueue();
+        window.addEventListener('online', () => flushQueue());
+        window.addEventListener('offline', () => setSyncStatus('offline', 'Офлайн'));
+        document.getElementById('resetInvoiceBtn').onclick = () => { invoice = []; persist(); renderInvoice(); };
+        document.getElementById('shareInvoiceBtn').onclick = () => { if (!invoice.length) return showToast('Накладная пуста'); shareText(formatInvoiceText(invoice, 'НАКЛАДНАЯ')); };
+
+        // ===== АВТОРАСЧЁТ ЦЕНЫ =====
+        const pPricePackInput = document.getElementById('pPricePack'), pPackQtyInput = document.getElementById('pPackQty');
+        const pPriceUnitInput = document.getElementById('pPriceUnit'), autoUnitHint = document.getElementById('autoUnitHint');
+        function recalcUnitPrice(silent = false) {
+            const packPrice = parseFloat(pPricePackInput.value) || 0, packQty = parseInt(pPackQtyInput.value, 10) || 0;
+            if (packPrice > 0 && packQty > 0) {
+                const u = Math.round((packPrice / packQty) * 100) / 100;
+                pPriceUnitInput.value = u;
+                autoUnitHint.textContent = `Авторасчёт: ${packPrice} ₽ ÷ ${packQty} шт = ${u} ₽/шт`;
+            } else if (!silent) showToast('Укажите цену уп и шт/уп');
+        }
+        pPricePackInput.addEventListener('input', () => recalcUnitPrice(true));
+        pPackQtyInput.addEventListener('input', () => recalcUnitPrice(true));
+        document.getElementById('calcUnitFromPackBtn').onclick = () => recalcUnitPrice(false);
+
+        // ===== ТУРБО-ПОИСК (КЭШ + 3 ИСТОЧНИКА ПАРАЛЛЕЛЬНО + GOOGLE/ЯНДЕКС) =====
+        const webLookupBox = document.getElementById('webLookupBox');
+        const webLookupStatus = document.getElementById('webLookupStatus');
+        const webLookupResults = document.getElementById('webLookupResults');
+
+        function parseVolumeFromText(str) {
+            if (!str) return null;
+            const m = String(str).toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(мл|ml|л|l)/i);
+            if (!m) return null;
+            const num = parseFloat(m[1].replace(',', '.'));
+            if (isNaN(num)) return null;
+            return /мл|ml/i.test(m[2]) ? Math.round((num / 1000) * 1000) / 1000 : num;
+        }
+
+        function parsePackQtyFromText(str) {
+            if (!str) return null;
+            const m = String(str).toLowerCase().match(/(?:x|×|\*)(\d{1,3})\s*(?:шт|pcs|pack|уп|пак)?/i)
+                || String(str).toLowerCase().match(/(\d{1,3})\s*(?:шт|pcs|уп|пак)/i);
+            if (!m) return null;
+            const q = parseInt(m[1], 10);
+            return (q > 0 && q <= 240) ? q : null;
+        }
+
+        function saveProductRecord({ code, name, liters, packQty, pricePack, priceUnit, photo }) {
+            const cleanCode = String(code || '').trim() || String(Date.now());
+            const cleanName = String(name || '').trim();
+            if (!cleanName) return showToast('Введите название товара');
+            const finalPackQty = Math.max(1, parseInt(packQty, 10) || 1);
+            const finalPricePack = Math.max(0, parseFloat(pricePack) || 0);
+            let finalPriceUnit = parseFloat(priceUnit) || 0;
+            if (!finalPriceUnit && finalPricePack > 0) finalPriceUnit = Math.round((finalPricePack / finalPackQty) * 100) / 100;
+            const prod = {
+                code: cleanCode, name: cleanName, liters: Math.max(0, parseFloat(liters) || 0),
+                priceUnit: finalPriceUnit, pricePack: finalPricePack, packQty: finalPackQty,
+                photo: photo || capturedPhotoDataUrl || '', updatedAt: Date.now()
+            };
+            mergeProduct(prod); persist();
+            enqueueAction({ type: 'upsert', code: cleanCode, product: prod });
+            playBeep('success'); closeProductModal(); renderInvoice();
+            showToast(`Сохранено: ${prod.name}`);
+        }
+
+        function renderLookupCandidates(items, fallbackCode) {
+            webLookupResults.innerHTML = '';
+            if (!items.length) {
+                webLookupStatus.textContent = 'В открытых API не найдено. Нажмите Google/Яндекс ниже, скопируйте название и нажмите «Вставить → OK».';
+                return;
+            }
+            webLookupStatus.textContent = `Найдено: ${items.length}. Сохранение в 1 клик:`;
+            items.slice(0, 5).forEach((cand) => {
+                const liters = cand.liters || 0;
+                const packQty = cand.packQty || (parseInt(pPackQtyInput.value, 10) || 1);
+                const pricePack = cand.pricePack || (parseFloat(pPricePackInput.value) || 0);
+                const priceUnit = pricePack > 0 ? Math.round((pricePack / packQty) * 100) / 100 : (parseFloat(pPriceUnitInput.value) || 0);
+                const card = document.createElement('div');
+                card.className = 'bg-white border border-[#f0c2da] rounded-xl p-2.5 flex flex-col gap-1.5';
+                card.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="text-xs font-black text-[#6b2d4f] truncate">${cand.name}</div>
+                        <div class="text-[11px] font-bold text-[#945d7b]">Объём: ${liters ? liters + ' л' : '—'} • ${packQty} шт/уп • ${cand.source}</div>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button type="button" class="flex-1 bg-[#ffe6f2] text-[#b93179] py-1.5 rounded-lg text-[10px] font-extrabold" data-act="fill">Подставить</button>
+                        <button type="button" class="flex-1 btn-grad py-1.5 rounded-lg text-[10px] font-extrabold" data-act="save">Сохранить в 1 клик</button>
+                    </div>
+                `;
+                card.querySelector('[data-act="fill"]').onclick = () => {
+                    if (cand.code) document.getElementById('pCode').value = cand.code;
+                    document.getElementById('pName').value = cand.name;
+                    if (liters) document.getElementById('pLiters').value = liters;
+                    pPackQtyInput.value = packQty;
+                    if (pricePack) pPricePackInput.value = pricePack;
+                    recalcUnitPrice(true);
+                    playBeep('success');
+                };
+                card.querySelector('[data-act="save"]').onclick = async () => {
+                    const file = document.getElementById('pPhoto').files[0];
+                    const photo = file ? await compressImage(file) : (capturedPhotoDataUrl || '');
+                    saveProductRecord({ code: cand.code || fallbackCode || document.getElementById('pCode').value.trim(), name: cand.name, liters, packQty, pricePack, priceUnit, photo });
+                };
+                webLookupResults.appendChild(card);
+            });
+        }
+
+        function fetchWithTimeout(url, ms = 3200) {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), ms);
+            return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(t));
+        }
+
+        async function lookupOnlineCandidates({ code = '', query = '' }) {
+            const cleanCode = String(code || '').trim();
+            const cleanQuery = String(query || '').trim();
+            if (!cleanCode && !cleanQuery) return showToast('Введите код или сфоткайте товар');
+
+            webLookupBox.classList.remove('hidden');
+            webLookupBox.classList.add('flex');
+            webLookupResults.innerHTML = '';
+
+            // 1. Мгновенный локальный кэш (0 мс)
+            const cacheKey = (cleanCode || cleanQuery).toLowerCase();
+            if (lookupCache[cacheKey] && lookupCache[cacheKey].length) {
+                renderLookupCandidates(lookupCache[cacheKey], cleanCode);
+                return;
+            }
+
+            if (!navigator.onLine) {
+                webLookupStatus.textContent = 'Нет интернета. Введите вручную.';
+                return;
+            }
+
+            webLookupStatus.textContent = 'Молниеносный поиск по 3 базам...';
+            const tasks = [];
+
+            // 2. Firebase (если уже есть у другого пользователя)
+            if (cleanCode && firebaseReady && db) {
+                tasks.push(
+                    db.ref('products/' + sanitizeKey(cleanCode)).once('value').then(s => {
+                        const v = s.val();
+                        if (!v || !v.name) return [];
+                        return [{ code: v.code || cleanCode, name: v.name, liters: v.liters || 0, packQty: v.packQty || 1, pricePack: v.pricePack || 0, source: 'Firebase' }];
+                    }).catch(() => [])
+                );
+            }
+
+            // 3. Open Food Facts по штрих-коду
+            if (cleanCode) {
+                tasks.push(
+                    fetchWithTimeout(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(cleanCode)}.json`)
+                        .then(r => r.json())
+                        .then(d => {
+                            if (!d || d.status !== 1 || !d.product) return [];
+                            const pr = d.product;
+                            const name = (pr.product_name_ru || pr.product_name || pr.brands || '').trim();
+                            if (!name) return [];
+                            const txt = `${pr.quantity || ''} ${pr.packaging || ''} ${name}`;
+                            return [{ code: cleanCode, name, liters: parseVolumeFromText(txt) || 0, packQty: parsePackQtyFromText(txt) || 1, source: 'OpenFoodFacts' }];
+                        }).catch(() => [])
+                );
+                // 4. UPCitemdb (резервная мировая база для напитков)
+                tasks.push(
+                    fetchWithTimeout(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(cleanCode)}`)
+                        .then(r => r.json())
+                        .then(d => {
+                            if (!d || !Array.isArray(d.items)) return [];
+                            return d.items.slice(0, 3).map(it => {
+                                const name = (it.title || '').trim();
+                                return { code: cleanCode, name, liters: parseVolumeFromText(name) || 0, packQty: parsePackQtyFromText(name) || 1, source: 'UPCitemdb' };
+                            }).filter(x => x.name);
+                        }).catch(() => [])
+                );
+            }
+
+            // 5. Текстовый поиск по названию
+            if (cleanQuery) {
+                tasks.push(
+                    fetchWithTimeout(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(cleanQuery)}&search_simple=1&action=process&json=1&page_size=4`)
+                        .then(r => r.json())
+                        .then(d => {
+                            if (!d || !Array.isArray(d.products)) return [];
+                            return d.products.map(pr => {
+                                const name = (pr.product_name_ru || pr.product_name || pr.brands || '').trim();
+                                if (!name) return null;
+                                const txt = `${pr.quantity || ''} ${pr.packaging || ''} ${name}`;
+                                return { code: pr.code || cleanCode || '', name, liters: parseVolumeFromText(txt) || 0, packQty: parsePackQtyFromText(txt) || 1, source: 'OFF поиск' };
+                            }).filter(Boolean);
+                        }).catch(() => [])
+                );
+            }
+
+            const settled = await Promise.allSettled(tasks);
+            const seen = new Set();
+            const merged = [];
+            settled.forEach(res => {
+                if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
+                res.value.forEach(item => {
+                    const k = item.name.toLowerCase();
+                    if (!seen.has(k)) { seen.add(k); merged.push(item); }
+                });
+            });
+
+            if (merged.length) {
+                lookupCache[cacheKey] = merged;
+                persist();
+            }
+            renderLookupCandidates(merged, cleanCode);
+        }
+
+        const getSearchTerm = () => (document.getElementById('pCode').value.trim() || document.getElementById('pName').value.trim());
+        document.getElementById('lookupWebBtn').onclick = () => lookupOnlineCandidates({ code: document.getElementById('pCode').value, query: document.getElementById('pName').value });
+        document.getElementById('closeWebLookupBtn').onclick = () => { webLookupBox.classList.add('hidden'); webLookupBox.classList.remove('flex'); };
+        document.getElementById('openGoogleBtn').onclick = () => {
+            const q = getSearchTerm();
+            if (!q) return showToast('Нет кода/названия');
+            window.open('https://www.google.com/search?q=' + encodeURIComponent(q + ' напиток объем'), '_blank');
+        };
+        document.getElementById('openYandexBtn').onclick = () => {
+            const q = getSearchTerm();
+            if (!q) return showToast('Нет кода/названия');
+            window.open('https://yandex.ru/search/?text=' + encodeURIComponent(q + ' напиток объем'), '_blank');
+        };
+        document.getElementById('pasteSmartBtn').onclick = async () => {
+            try {
+                const txt = (await navigator.clipboard.readText() || '').trim();
+                if (!txt) return showToast('Буфер обмена пуст');
+                const liters = parseVolumeFromText(txt) || parseFloat(document.getElementById('pLiters').value) || 0;
+                const packQty = parsePackQtyFromText(txt) || parseInt(pPackQtyInput.value, 10) || 1;
+                document.getElementById('pName').value = txt.slice(0, 90);
+                if (liters) document.getElementById('pLiters').value = liters;
+                if (packQty) pPackQtyInput.value = packQty;
+                recalcUnitPrice(true);
+                saveProductRecord({
+                    code: document.getElementById('pCode').value.trim() || String(Date.now()),
+                    name: txt.slice(0, 90), liters, packQty,
+                    pricePack: pPricePackInput.value, priceUnit: pPriceUnitInput.value
+                });
+            } catch (_) {
+                showToast('Разрешите вставку из буфера в браузере');
+            }
+        };
+
+        // ===== МОДАЛКА ТОВАРА И БЫСТРЫЙ OCR С КОНТРАСТОМ =====
+        const productModal = document.getElementById('productModal'), modalScannerWrap = document.getElementById('modalScannerWrap');
+        const modalVideo = document.getElementById('modalVideo'), modalCaptureOcrBtn = document.getElementById('modalCaptureOcrBtn');
+        const modalCaptureSearchBtn = document.getElementById('modalCaptureSearchBtn'), modalOcrStatus = document.getElementById('modalOcrStatus');
+        const modalOcrStatusText = document.getElementById('modalOcrStatusText');
+        let modalStream = null, modalRafId = null;
+
+        async function stopModalCamera() {
+            if (modalRafId) cancelAnimationFrame(modalRafId);
+            modalRafId = null;
+            if (modalStream) modalStream.getTracks().forEach(t => t.stop());
+            modalStream = null; modalVideo.srcObject = null;
+            modalScannerWrap.classList.add('hidden'); modalScannerWrap.classList.remove('flex');
+            modalCaptureOcrBtn.classList.add('hidden'); modalCaptureSearchBtn.classList.add('hidden');
+            modalOcrStatus.classList.add('hidden');
+        }
+        function openProductModal() { capturedPhotoDataUrl = ''; productModal.classList.remove('hidden'); productModal.classList.add('flex'); }
+        function closeProductModal() { stopModalCamera(); productModal.classList.add('hidden'); productModal.classList.remove('flex'); }
+        document.getElementById('openAddModalBtn').onclick = openProductModal;
+        document.getElementById('closeProductModalBtn').onclick = closeProductModal;
+        document.getElementById('modalStopScanBtn').onclick = stopModalCamera;
+
+        async function startModalStream(mode) {
+            unlockAudio(); await stopModalCamera();
+            try {
+                modalStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+                modalVideo.srcObject = modalStream; await modalVideo.play();
+                modalScannerWrap.classList.remove('hidden'); modalScannerWrap.classList.add('flex');
+                modalCaptureOcrBtn.classList.toggle('hidden', mode !== 'ocr');
+                modalCaptureSearchBtn.classList.toggle('hidden', mode !== 'search');
+            } catch (_) { showToast('Нет доступа к камере'); }
+        }
+
+        document.getElementById('modalScanBarcodeBtn').onclick = async () => {
+            await startModalStream('barcode');
+            if ('BarcodeDetector' in window) {
+                const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'upc_a', 'upc_e', 'itf'] });
+                let busy = false;
+                const scanLoop = async () => {
+                    if (!modalStream) return;
+                    if (modalVideo.readyState >= 2 && !busy) {
+                        busy = true;
+                        try {
+                            const codes = await detector.detect(modalVideo);
+                            if (codes.length) {
+                                const code = String(codes[0].rawValue || '').trim();
+                                if (code) {
+                                    document.getElementById('pCode').value = code;
+                                    playBeep('success'); await stopModalCamera();
+                                    lookupOnlineCandidates({ code }); return;
+                                }
+                            }
+                        } catch (_) {}
+                        busy = false;
+                    }
+                    modalRafId = requestAnimationFrame(scanLoop);
+                };
+                modalRafId = requestAnimationFrame(scanLoop);
+            }
+        };
+        document.getElementById('modalScanNameBtn').onclick = () => startModalStream('ocr');
+        document.getElementById('modalPhotoSearchBtn').onclick = () => startModalStream('search');
+
+        async function runPhotoOcrAndSearch(autoSearch) {
+            if (!modalVideo.videoWidth) return;
+            modalOcrStatusText.textContent = 'Быстрое чтение фото...';
+            modalOcrStatus.classList.remove('hidden');
+            try {
+                // Сжимаем до 960px + повышаем контраст для ускорения Tesseract в 3-4 раза
+                const maxW = 960;
+                const s = Math.min(1, maxW / Math.max(modalVideo.videoWidth, modalVideo.videoHeight));
+                const cw = Math.round(modalVideo.videoWidth * s), ch = Math.round(modalVideo.videoHeight * s);
+                const canvas = document.createElement('canvas');
+                canvas.width = cw; canvas.height = ch;
+                const ctx = canvas.getContext('2d');
+                ctx.filter = 'contrast(1.35) grayscale(1)';
+                ctx.drawImage(modalVideo, 0, 0, cw, ch);
+
+                // Сохраняем цветную миниатюру
+                const thumb = document.createElement('canvas');
+                const ts = Math.min(1, 480 / Math.max(modalVideo.videoWidth, modalVideo.videoHeight));
+                thumb.width = Math.round(modalVideo.videoWidth * ts); thumb.height = Math.round(modalVideo.videoHeight * ts);
+                thumb.getContext('2d').drawImage(modalVideo, 0, 0, thumb.width, thumb.height);
+                capturedPhotoDataUrl = thumb.toDataURL('image/jpeg', 0.72);
+
+                let detectedCode = document.getElementById('pCode').value.trim();
+                if (autoSearch && 'BarcodeDetector' in window) {
+                    try {
+                        const found = await new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'upc_a', 'upc_e'] }).detect(thumb);
+                        if (found.length && found[0].rawValue) {
+                            detectedCode = String(found[0].rawValue).trim();
+                            document.getElementById('pCode').value = detectedCode;
+                        }
+                    } catch (_) {}
+                }
+
+                const result = await Tesseract.recognize(canvas, 'rus+eng');
+                const cleanText = (result.data.text || '')
+                    .replace(/[^a-zA-Zа-яА-ЯёЁ0-9.,\s-]/g, ' ')
+                    .replace(/\s{2,}/g, ' ')
+                    .trim();
+
+                const liters = parseVolumeFromText(cleanText);
+                const packQty = parsePackQtyFromText(cleanText);
+                if (liters) document.getElementById('pLiters').value = liters;
+                if (packQty) pPackQtyInput.value = packQty;
+                if (cleanText) document.getElementById('pName').value = cleanText.slice(0, 70);
+
+                playBeep('success'); await stopModalCamera();
+                if (autoSearch) await lookupOnlineCandidates({ code: detectedCode, query: cleanText.slice(0, 45) });
+            } catch (_) {
+                playBeep('error'); showToast('Ошибка распознавания фото');
+            } finally { modalOcrStatus.classList.add('hidden'); }
+        }
+        modalCaptureOcrBtn.onclick = () => runPhotoOcrAndSearch(false);
+        modalCaptureSearchBtn.onclick = () => runPhotoOcrAndSearch(true);
+
+        document.getElementById('saveProductBtn').onclick = async () => {
+            const file = document.getElementById('pPhoto').files[0];
+            const photo = file ? await compressImage(file) : (capturedPhotoDataUrl || '');
+            saveProductRecord({
+                code: document.getElementById('pCode').value.trim() || String(Date.now()),
+                name: document.getElementById('pName').value.trim(),
+                liters: document.getElementById('pLiters').value, packQty: pPackQtyInput.value,
+                pricePack: pPricePackInput.value, priceUnit: pPriceUnitInput.value, photo
+            });
+        };
+
+        // ===== МАССОВЫЙ ИМПОРТ =====
+        const bulkModal = document.getElementById('bulkModal'), bulkInput = document.getElementById('bulkInput');
+        const bulkPreview = document.getElementById('bulkPreview'), bulkSaveBtn = document.getElementById('bulkSaveBtn');
+        let parsedBulkItems = [];
+        function parseBulkLine(line) {
+            let text = String(line || '').trim();
+            if (!text) return null;
+            let pricePack = 0;
+            const pm = text.match(/(\d+(?:[.,]\d+)?)\s*(?:₽|руб\.?|р\.?)/i);
+            if (pm) { pricePack = parseFloat(pm[1].replace(',', '.')); text = text.replace(pm[0], ' '); }
+            else {
+                const nums = text.match(/\d+(?:[.,]\d+)?/g);
+                if (nums && nums.length) {
+                    pricePack = parseFloat(nums[nums.length - 1].replace(',', '.'));
+                    const idx = text.lastIndexOf(nums[nums.length - 1]);
+                    if (idx >= 0) text = text.slice(0, idx) + ' ' + text.slice(idx + nums[nums.length - 1].length);
+                }
+            }
+            const liters = parseVolumeFromText(text) || 0;
+            const packQty = parsePackQtyFromText(text) || 1;
+            const name = text.replace(/\d+(?:[.,]\d+)?\s*(мл|ml|л|l)/gi, ' ').replace(/\d+\s*(шт|уп|пак)/gi, ' ').replace(/\b(уп|шт|л|мл)\b\.?/gi, ' ').replace(/\s{2,}/g, ' ').trim();
+            if (!name) return null;
+            return { code: 'IMP_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), name, liters, packQty, pricePack, priceUnit: Math.round((pricePack / packQty) * 100) / 100, photo: '', updatedAt: Date.now() };
+        }
+        document.getElementById('openBulkModalBtn').onclick = () => { bulkModal.classList.remove('hidden'); bulkModal.classList.add('flex'); };
+        document.getElementById('closeBulkModalBtn').onclick = () => { bulkModal.classList.add('hidden'); bulkModal.classList.remove('flex'); };
+        document.getElementById('bulkDemoBtn').onclick = () => {
+            bulkInput.value = ['Натахтари грушевый 1 л 6 шт уп 900₽', 'Litenergy 0,449 л 12 шт уп 1200₽', '7up 0,33 л 30 шт уп 1500₽'].join('\n');
+        };
+        document.getElementById('bulkParseBtn').onclick = () => {
+            parsedBulkItems = bulkInput.value.split(/\r?\n/).map(parseBulkLine).filter(Boolean);
+            bulkPreview.innerHTML = '';
+            if (!parsedBulkItems.length) { bulkSaveBtn.classList.add('hidden'); return showToast('Не удалось распознать строки'); }
+            parsedBulkItems.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'bg-white border border-[#f2cce1] rounded-2xl p-2.5 text-[11px] font-bold flex items-center justify-between gap-2';
+                row.innerHTML = `<div class="min-w-0 flex-1"><div class="text-xs font-black text-[#6b2d4f] truncate">${idx + 1}. ${item.name}</div><div class="text-[#945d7b]">${item.liters || '?'} л • ${item.packQty} шт/уп • уп: ${item.pricePack}₽</div></div><div class="bg-[#ffe3f1] text-[#b93179] px-2.5 py-1 rounded-xl text-xs font-black shrink-0">${item.priceUnit} ₽/шт</div>`;
+                bulkPreview.appendChild(row);
+            });
+            bulkSaveBtn.classList.remove('hidden');
+            bulkSaveBtn.textContent = `Добавить в базу (${parsedBulkItems.length} шт.)`;
+            playBeep('success');
+        };
+        bulkSaveBtn.onclick = () => {
+            parsedBulkItems.forEach(item => { mergeProduct(item); enqueueAction({ type: 'upsert', code: item.code, product: item }); });
+            persist(); renderInvoice(); bulkPreview.innerHTML = ''; bulkInput.value = ''; bulkSaveBtn.classList.add('hidden');
+            bulkModal.classList.add('hidden'); bulkModal.classList.remove('flex');
+            playBeep('success'); showToast(`Добавлено: ${parsedBulkItems.length}`); parsedBulkItems = [];
+        };
+
+        // ===== КАТАЛОГ =====
+        const catalogModal = document.getElementById('catalogModal');
+        function renderCatalog() {
+            const q = document.getElementById('catalogSearch').value.trim().toLowerCase();
+            const list = document.getElementById('catalogList');
+            list.innerHTML = '';
+            products.filter(p => !q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)).forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'bg-white border border-[#f2cce1] rounded-2xl p-2.5 flex items-center justify-between gap-2';
+                row.innerHTML = `<label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"><input type="checkbox" ${checkedCodes.has(p.code) ? 'checked' : ''} class="w-4 h-4 accent-[#c63d83]"><div class="min-w-0"><div class="text-xs font-black text-[#6b2d4f] truncate">${p.name}</div><div class="text-[11px] font-bold text-[#945d7b]">${p.liters}л • шт: ${p.priceUnit}₽ • уп (${p.packQty}шт): ${p.pricePack}₽</div></div></label><button class="text-[#a34c7b] p-1.5"><i class="ph-bold ph-trash"></i></button>`;
+                row.querySelector('input').onchange = (e) => e.target.checked ? checkedCodes.add(p.code) : checkedCodes.delete(p.code);
+                row.querySelector('button').onclick = () => {
+                    products = products.filter(x => x.code !== p.code); checkedCodes.delete(p.code);
+                    persist(); enqueueAction({ type: 'delete', code: p.code }); renderCatalog(); renderInvoice();
+                };
+                list.appendChild(row);
+            });
+        }
+        document.getElementById('openCatalogBtn').onclick = () => { renderCatalog(); catalogModal.classList.remove('hidden'); catalogModal.classList.add('flex'); };
+        document.getElementById('closeCatalogModalBtn').onclick = () => { catalogModal.classList.add('hidden'); catalogModal.classList.remove('flex'); };
+        document.getElementById('catalogSearch').oninput = renderCatalog;
+        document.getElementById('addCheckedToInvoiceBtn').onclick = () => { const u = getUnitMode(); checkedCodes.forEach(c => changeInvoiceQty(c, 1, u)); catalogModal.classList.add('hidden'); catalogModal.classList.remove('flex'); };
+        document.getElementById('shareCheckedBtn').onclick = () => {
+            const u = getUnitMode(), entries = Array.from(checkedCodes).map(code => ({ code, unit: u, qty: 1 }));
+            if (!entries.length) return showToast('Выберите хотя бы один товар');
+            shareText(formatInvoiceText(entries, 'ВЫБРАННЫЕ ТОВАРЫ'));
+        };
+
+        persist(); renderInvoice(); initFirebase(); flushQueue();
+    </script>
+</body>
+</html>
